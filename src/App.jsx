@@ -18,12 +18,16 @@ const OPTIONS = [
   { name: 'Short-term momentum', info: 'Buy when any 1, 3 or 5 minute gain reaches its threshold.' },
 ]
 
-const READY = new Set([1, 2, 3, 4, 5])
+const READY = new Set([1, 2, 3, 4, 5, 6, 7])
 const SP500 = {
   1: { ranking: 'mix', rankingLabel: 'One-third mix', entry_time: '12:00' },
   2: { ranking: 'mix', rankingLabel: 'One-third mix', entry_time: '15:00' },
   3: { ranking: 'gain', rankingLabel: 'Percent gain', entry_time: '12:00' },
   4: { ranking: 'gain', rankingLabel: 'Percent gain', entry_time: '15:00' },
+}
+const TOP20 = {
+  6: { entry_time: '12:00' },
+  7: { entry_time: '15:00' },
 }
 
 const DEFAULTS = {
@@ -57,6 +61,14 @@ function defaultsFor(option, meta) {
       trail_percent: 0.5,
       ranking: SP500[option].ranking,
       entry_time: SP500[option].entry_time,
+    }
+  }
+  if (TOP20[option]) {
+    return {
+      ...DEFAULTS,
+      ...dates,
+      trail_percent: 0.5,
+      entry_time: TOP20[option].entry_time,
     }
   }
   return { ...DEFAULTS, ...dates }
@@ -295,6 +307,7 @@ export default function App() {
 
   const available = isReady(option, mode)
   const sp500 = Boolean(SP500[option])
+  const top20 = Boolean(TOP20[option])
   const running = job && ['queued', 'running'].includes(job.status)
   const stats = available ? job?.stats : null
   const outcomes = available ? job?.outcomes : null
@@ -541,7 +554,7 @@ export default function App() {
               <button className="btn" type="button" onClick={() => openParams()}><Icon name="sliders" size={17} /><span>Parameters</span></button>
             </section>
 
-            {!available && <div className="notice"><Icon name="info" /><span>Option {option} is not available yet. Options 1 to 5 can run a backtest.</span></div>}
+            {!available && <div className="notice"><Icon name="info" /><span>Option {option} is not available yet. Options 1 to 7 can run a backtest.</span></div>}
             {error && <p className="error">{error}</p>}
             {running && (
               <div className="notice runBar">
@@ -689,7 +702,7 @@ export default function App() {
 
         <footer className="foot between">
           <span>
-            {mode === 'paper' ? 'Paper trading is not available yet' : available ? (sp500 ? `Option ${option} · S&P 500` : 'Option 5 · 20 stocks') : `Option ${option} is not available yet`}
+            {mode === 'paper' ? 'Paper trading is not available yet' : available ? (sp500 ? `Option ${option} · S&P 500` : `Option ${option} · 20 stocks`) : `Option ${option} is not available yet`}
             {' · '}{(Number(form.slippage_bps) / 100).toFixed(2)}% slippage per side · USD · ET
           </span>
           <button className="textLink" type="button" onClick={() => setModal('method')}>How this works</button>
@@ -716,7 +729,7 @@ export default function App() {
               )}
               {modal === 'strategy' && (
                 <>
-                  <p>{mode === 'paper' ? 'Paper trading is not available yet.' : 'Options 1 to 5 can run a backtest. Options 6 to 8 are listed for later.'}</p>
+                  <p>{mode === 'paper' ? 'Paper trading is not available yet.' : 'Options 1 to 7 can run a backtest. Option 8 is listed for later.'}</p>
                   {OPTIONS.map((item, index) => index ? (
                     <button key={item.name} className={`opt ${option === index ? 'selected' : ''} ${READY.has(index) ? '' : 'unavailable'}`} type="button" onClick={() => chooseOption(index)}>
                       <span className="num">{index}</span>
@@ -729,7 +742,7 @@ export default function App() {
               {modal === 'help' && (
                 <>
                   <h3>Backtesting</h3>
-                  <p>Choose Option 1 to 5, set the parameters, and run the backtest. Options 6 to 8 are listed for later and cannot run yet.</p>
+                  <p>Choose Option 1 to 7, set the parameters, and run the backtest. Option 8 is listed for later and cannot run yet.</p>
                   <h3>Viewing results</h3>
                   <p>The chart and statistics cover the finished run. Open a trade to check its prices, or export the trade history as a CSV file.</p>
                   <h3>Paper trading</h3>
@@ -742,7 +755,9 @@ export default function App() {
                   <p>These runs use the S&P 500 members that morning. A stock has to be up from 9:30 to the minute before entry, and its volume in that window has to beat the prior average. The top 10 are bought at the entry open. Options 1 and 2 rank by the one-third mix. Options 3 and 4 rank by percent gain. Noon entry is 12:00. Afternoon entry is 3:00.</p>
                   <h3>Option 5</h3>
                   <p>The site runs the Option 5 backtest on the saved minute bars. A buy waits for a rise from the tracked low, then fills at the next minute open. Each buy uses a share of the cash still free. Positions close at 3:55 PM ET, or earlier on an early-close day.</p>
-                  <h3>Options 6 to 8 and paper trading</h3>
+                  <h3>Options 6 and 7</h3>
+                  <p>These runs use the same 20-stock list. A stock is bought at the entry open when its price is above the 9:30 open. Cash is split evenly across the names that can be bought. Option 6 buys at 12:00. Option 7 buys at 3:00. A sale uses a 0.50% trail from the high since the buy, or the buy price starting the minute after the buy. Option 7 makes no buys on an early-close day.</p>
+                  <h3>Option 8 and paper trading</h3>
                   <p>Those screens are in the layout. They cannot run yet.</p>
                 </>
               )}
@@ -761,6 +776,20 @@ export default function App() {
                         <label>Ranking<input className="input" type="text" value={SP500[option].rankingLabel} readOnly /></label>
                         <label>Volume multiple<input className="input" type="number" min="0.1" step="0.1" value={draft.volume_multiple} onChange={(event) => updateDraft('volume_multiple', event.target.value)} /></label>
                         <label>Lookback sessions<input className="input" type="number" min="1" max="120" step="1" value={draft.lookback_days} onChange={(event) => updateDraft('lookback_days', event.target.value)} /></label>
+                        <label>Trailing stop (%)<input className="input" type="number" min="0.01" step="0.01" value={draft.trail_percent} onChange={(event) => updateDraft('trail_percent', event.target.value)} /></label>
+                        <label>Slippage per side (%)<input className="input" type="number" min="0" step="0.01" value={Number(draft.slippage_bps) / 100} onChange={(event) => updateDraft('slippage_bps', Number(event.target.value) * 100)} /></label>
+                        <label>Commission per share<input className="input" type="number" min="0" step="0.001" value={draft.commission_per_share} onChange={(event) => updateDraft('commission_per_share', event.target.value)} /></label>
+                        <label>Scan start<input className="input" type="time" value={draft.scan_start} onChange={(event) => updateDraft('scan_start', event.target.value)} /></label>
+                        <label>Entry<input className="input" type="time" value={draft.entry_time} readOnly /></label>
+                        <label>Flatten<input className="input" type="time" value={draft.flatten_time} onChange={(event) => updateDraft('flatten_time', event.target.value)} /></label>
+                        <div className="between full">
+                          <label className="formlabel">Break-even rule<br /><small>Starts one minute after the buy</small></label>
+                          <button className="toggle" type="button" role="switch" aria-checked={draft.breakeven} onClick={() => updateDraft('breakeven', !draft.breakeven)} />
+                        </div>
+                      </>
+                    )}
+                    {top20 && (
+                      <>
                         <label>Trailing stop (%)<input className="input" type="number" min="0.01" step="0.01" value={draft.trail_percent} onChange={(event) => updateDraft('trail_percent', event.target.value)} /></label>
                         <label>Slippage per side (%)<input className="input" type="number" min="0" step="0.01" value={Number(draft.slippage_bps) / 100} onChange={(event) => updateDraft('slippage_bps', Number(event.target.value) * 100)} /></label>
                         <label>Commission per share<input className="input" type="number" min="0" step="0.001" value={draft.commission_per_share} onChange={(event) => updateDraft('commission_per_share', event.target.value)} /></label>
