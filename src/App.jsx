@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import './App.css'
 
 const PAGE_SIZE = 10
-const API = window.location.port === '5173' ? 'http://127.0.0.1:8000' : ''
+const API = window.location.port === '5173'
+  ? 'http://127.0.0.1:8000'
+  : 'https://momentum-desk.up.railway.app'
 
 const OPTIONS = [
   null,
